@@ -3,9 +3,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { getPostBySlug } from '@/lib/posts';
-import { isGuide, isVisible } from '@/lib/types';
-import { renderMarkdown } from '@/lib/markdown';
+import ContactCard from '@/components/ContactCard';
+import GuideCard from '@/components/GuideCard';
+import TopicArt from '@/components/TopicArt';
+import { getPostBySlug, getPublishedPosts } from '@/lib/posts';
+import { Post, isGuide, isVisible } from '@/lib/types';
+import { renderArticle } from '@/lib/markdown';
+import { topicLabel, topicOf } from '@/lib/topics';
 
 // Render dinámico: cada request consulta Supabase en tiempo real.
 // Evita el 404 cuando un post se publica después del último build.
@@ -62,6 +66,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** Guias del mismo tema, primero las que comparten mas etiquetas. */
+async function related(post: Post): Promise<Post[]> {
+  const topic = topicOf(post);
+  const tags = new Set(post.tags.map(t => t.toLowerCase()));
+  const shared = (p: Post) => p.tags.filter(t => tags.has(t.toLowerCase())).length;
+  return (await getPublishedPosts())
+    .filter(p => p.id !== post.id && isGuide(p) && topicOf(p) === topic)
+    .sort((a, b) => shared(b) - shared(a))
+    .slice(0, 3);
+}
+
 export default async function PostPage({ params }: Props) {
   const { slug } = await params;
   const post = await getPostBySlug(slug);
@@ -69,8 +84,24 @@ export default async function PostPage({ params }: Props) {
   // Un post agendado a futuro todavia no existe para el visitante.
   if (!post || !isVisible(post)) notFound();
 
-  const htmlContent = renderMarkdown(post.content);
   const guide = isGuide(post);
+  // Si el texto empieza con la misma foto de portada, se muestra una sola vez (arriba).
+  const opening = /^\s*!\[([^\]]*)\]\(([^)\s]+)[^)]*\)[ \t]*(?:\r?\n|$)/.exec(post.content);
+  const samePhoto = opening && post.coverImage && opening[2].split('?')[0] === post.coverImage.split('?')[0] ? opening : null;
+  const article = renderArticle(samePhoto ? post.content.slice(samePhoto[0].length) : post.content, post.title, guide);
+  const topic = topicOf(post);
+  const more = guide && !article.hasMore ? await related(post) : [];
+  const showToc = guide && article.toc.length >= 4;
+  const tocList = (
+    <ol>
+      {article.toc.map(t => (
+        <li key={t.id}>
+          <a href={`#${t.id}`}>{t.text}</a>
+        </li>
+      ))}
+    </ol>
+  );
+  const kind = guide ? topicLabel(topic) : `Semana ${post.weekNumber}`;
 
   // Las guias son material de referencia atemporal: mostrar fecha solo las envejece.
   // En la bitacora la fecha si es parte del contenido, asi que ahi se mantiene.
@@ -85,183 +116,74 @@ export default async function PostPage({ params }: Props) {
   return (
     <>
       <Header />
-      <main style={{ flex: 1 }}>
+      <main className="gx">
 
-        {/* Article header */}
-        <section
-          style={{
-            backgroundColor: '#1C3A2B',
-            padding: '3.5rem 2rem 3rem',
-          }}
-        >
-          <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-            {/* Breadcrumb */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.75rem' }}>
-              <Link href="/" style={{ fontSize: '0.75rem', color: '#6B8F7A', textDecoration: 'none' }}>
-                Inicio
-              </Link>
-              <span style={{ color: '#2D4F3A' }}>/</span>
-              <Link href="/blog" style={{ fontSize: '0.75rem', color: '#6B8F7A', textDecoration: 'none' }}>
-                Archivo
-              </Link>
-              <span style={{ color: '#2D4F3A' }}>/</span>
-              <span style={{ fontSize: '0.75rem', color: '#9BB8A8' }}>
-                {guide ? 'Guía' : `Semana ${String(post.weekNumber).padStart(2, '0')}`}
-              </span>
-            </div>
-
-            {/* Week badge */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <span
-                style={{
-                  backgroundColor: 'rgba(64,145,108,0.2)',
-                  border: '1px solid rgba(64,145,108,0.4)',
-                  color: '#7DC8A0',
-                  fontSize: '0.7rem',
-                  fontWeight: '700',
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  padding: '4px 14px',
-                  borderRadius: '100px',
-                }}
-              >
-                {guide ? 'Guía técnica' : `Semana ${String(post.weekNumber).padStart(2, '0')}`}
-              </span>
-              {date && <span style={{ fontSize: '0.78rem', color: '#6B8F7A' }}>{date}</span>}
-            </div>
-
-            {/* Title */}
-            <h1
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontSize: 'clamp(1.75rem, 4vw, 2.75rem)',
-                fontWeight: '700',
-                color: '#F8F7F4',
-                lineHeight: '1.2',
-                marginBottom: '1rem',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              {post.title}
-            </h1>
-
-            {/* Subtitle */}
-            {post.subtitle && (
-              <p
-                style={{
-                  fontSize: '1.05rem',
-                  color: '#9BB8A8',
-                  lineHeight: '1.6',
-                  marginBottom: '1.5rem',
-                }}
-              >
-                {post.subtitle}
-              </p>
-            )}
-
-            {/* Tags */}
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {post.tags.map(tag => (
-                <span
-                  key={tag}
-                  style={{
-                    fontSize: '0.68rem',
-                    color: '#7DC8A0',
-                    border: '1px solid rgba(64,145,108,0.35)',
-                    padding: '3px 11px',
-                    borderRadius: '100px',
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Key idea callout */}
-        <div style={{ backgroundColor: '#F2F0EB', borderBottom: '1px solid #D8D4CC' }}>
-          <div style={{ maxWidth: '760px', margin: '0 auto', padding: '1.5rem 2rem' }}>
-            <div
-              style={{
-                borderLeft: '4px solid #40916C',
-                paddingLeft: '1.25rem',
-              }}
-            >
-              <span style={{ fontSize: '0.65rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#40916C', fontWeight: '700', display: 'block', marginBottom: '0.4rem' }}>
-                Idea clave
-              </span>
-              <p style={{ fontSize: '0.97rem', color: '#2D6A4F', fontStyle: 'italic', lineHeight: '1.65', margin: 0 }}>
-                &ldquo;{post.keyIdea}&rdquo;
+        <header className="gx-cabecera">
+          <div className="gx-ancho gx-cabecera-grilla">
+            <div>
+              <nav aria-label="Ruta" className="gx-ruta">
+                <Link href="/blog">{guide ? 'Guías' : 'Bitácora'}</Link>
+                <span aria-hidden="true">/</span>
+                {guide ? <Link href={`/blog?tema=${topic}`}>{kind}</Link> : <span>{kind}</span>}
+              </nav>
+              <h1>{post.title}</h1>
+              {post.subtitle && <p className="gx-cabecera-bajada">{post.subtitle}</p>}
+              <p className="gx-cabecera-meta">
+                {date && <time dateTime={post.publishedAt}>{date}</time>}
+                <span>{article.minutes} min de lectura</span>
               </p>
             </div>
-          </div>
-        </div>
-
-        {/* Article content */}
-        <article style={{ maxWidth: '760px', margin: '0 auto', padding: '3rem 2rem 4rem' }}>
-          {post.coverImage && (
-            <div style={{ marginBottom: '2.5rem', borderRadius: '8px', overflow: 'hidden', border: '1px solid #D8D4CC' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={post.coverImage}
-                alt={post.title}
-                style={{ width: '100%', display: 'block', maxHeight: '420px', objectFit: 'cover' }}
-              />
+            <div className="gx-cabecera-img">
+              {post.coverImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={post.coverImage} alt={samePhoto?.[1] || post.title} />
+              ) : (
+                <TopicArt topic={topic} seed={post.slug} />
+              )}
             </div>
+          </div>
+        </header>
+
+        <div className={`gx-ancho gx-cuerpo${showToc ? ' gx-con-indice' : ''}`}>
+          {showToc && (
+            <nav className="gx-indice" aria-label="En esta guía">
+              <details>
+                <summary>En esta guía</summary>
+                {tocList}
+              </details>
+              <div>
+                <p>En esta guía</p>
+                {tocList}
+              </div>
+            </nav>
           )}
 
-          <div
-            className="prose"
-            style={{
-              fontSize: '1.02rem',
-              lineHeight: '1.8',
-              color: '#2C3E35',
-              textAlign: 'justify',
-              hyphens: 'auto',
-            }}
-            dangerouslySetInnerHTML={{ __html: htmlContent }}
-          />
+          <article>
+            {post.keyIdea && (
+              <p className="gx-clave">
+                <strong>Idea clave</strong>
+                {post.keyIdea}
+              </p>
+            )}
+            <div className="gx-texto" dangerouslySetInnerHTML={{ __html: article.html }} />
+            {(guide || article.closing) && <ContactCard title={post.title} html={article.closing} />}
+          </article>
+        </div>
 
-          {/* Author / footer of article */}
-          <div
-            style={{
-              marginTop: '3rem',
-              paddingTop: '2rem',
-              borderTop: '1px solid #D8D4CC',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '1rem',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.78rem', color: '#6B7C74', marginBottom: '2px' }}>Publicado en</div>
-              <div style={{ fontSize: '0.85rem', color: '#1C3A2B', fontWeight: '600' }}>
-                GEXPLO · Laboratorio Editorial
-              </div>
+        {more.length > 0 && (
+          <section className="gx-relacionadas">
+            <div className="gx-ancho gx-seccion">
+              <h2>Seguí con estas guías</h2>
+              <ul className="gx-grilla">
+                {more.map(p => (
+                  <li key={p.id}>
+                    <GuideCard post={p} />
+                  </li>
+                ))}
+              </ul>
             </div>
-            <Link
-              href="/blog"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: '#2D6A4F',
-                fontSize: '0.84rem',
-                fontWeight: '600',
-                textDecoration: 'none',
-                border: '1px solid #40916C',
-                padding: '0.5rem 1.25rem',
-                borderRadius: '4px',
-              }}
-            >
-              ← Volver al archivo
-            </Link>
-          </div>
-        </article>
+          </section>
+        )}
 
         {/* JSON-LD structured data */}
         <script
@@ -292,6 +214,22 @@ export default async function PostPage({ params }: Props) {
             }),
           }}
         />
+        {article.faqs.length > 1 && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                '@context': 'https://schema.org',
+                '@type': 'FAQPage',
+                mainEntity: article.faqs.map(f => ({
+                  '@type': 'Question',
+                  name: f.q,
+                  acceptedAnswer: { '@type': 'Answer', text: f.a },
+                })),
+              }).replace(/</g, '\\u003c'),
+            }}
+          />
+        )}
       </main>
       <Footer />
     </>

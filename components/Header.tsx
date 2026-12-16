@@ -73,25 +73,10 @@ export default function Header() {
         </Link>
 
         {/* Desktop nav */}
-        <nav style={{ display: 'flex', gap: '1.75rem', alignItems: 'center' }}>
-          <NavLink href="/blog">Archivo</NavLink>
+        <nav className="menu-escritorio" style={{ display: 'flex', gap: '1.75rem', alignItems: 'center' }}>
+          <NavLink href="/blog#guias">Guías</NavLink>
+          <NavLink href="/blog#bitacora">Bitácora</NavLink>
           <NavLink href="/sobre">Sobre este blog</NavLink>
-          <Link
-            href="/blog"
-            style={{
-              background: 'linear-gradient(135deg, #2D6A4F 0%, #40916C 100%)',
-              color: '#fff',
-              padding: '0.48rem 1.2rem',
-              borderRadius: '5px',
-              fontSize: '0.82rem',
-              fontWeight: '700',
-              letterSpacing: '0.02em',
-              textDecoration: 'none',
-              boxShadow: '0 2px 8px rgba(45,106,79,0.25)',
-            }}
-          >
-            Leer ediciones
-          </Link>
         </nav>
 
         {/* Mobile burger */}
@@ -125,8 +110,11 @@ export default function Header() {
             gap: '1rem',
           }}
         >
-          <Link href="/blog" style={{ color: '#2C3E35', textDecoration: 'none', fontSize: '0.95rem' }} onClick={() => setMenuOpen(false)}>
-            Archivo
+          <Link href="/blog#guias" style={{ color: '#2C3E35', textDecoration: 'none', fontSize: '1rem', padding: '0.4rem 0' }} onClick={() => setMenuOpen(false)}>
+            Guías
+          </Link>
+          <Link href="/blog#bitacora" style={{ color: '#2C3E35', textDecoration: 'none', fontSize: '1rem', padding: '0.4rem 0' }} onClick={() => setMenuOpen(false)}>
+            Bitácora
           </Link>
           <Link href="/sobre" style={{ color: '#2C3E35', textDecoration: 'none', fontSize: '0.95rem' }} onClick={() => setMenuOpen(false)}>
             Sobre este blog
@@ -137,7 +125,7 @@ export default function Header() {
       <style>{`
         @media (max-width: 640px) {
           .mobile-menu-btn { display: block !important; }
-          nav { display: none !important; }
+          .menu-escritorio { display: none !important; }
         }
       `}</style>
     </header>

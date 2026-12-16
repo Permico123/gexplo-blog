@@ -77,7 +77,7 @@ export default function PostForm({ mode, post }: Props) {
         ...form.tags.split(',').map(t => t.trim()).filter(Boolean).filter(t => { const n = t.toLowerCase(); return n !== 'guía' && n !== 'guia'; }),
         ...(form.contentType === 'guia' ? [GUIDE_TAG] : []),
       ],
-      weekNumber: form.contentType === 'guia' ? 0 : (parseInt(form.weekNumber) || 1),
+      weekNumber: form.contentType === 'guia' ? (post?.weekNumber || 1) : (parseInt(form.weekNumber) || 1),
       status: form.status,
       // Si hay fecha elegida se respeta (permite agendar a futuro).
       // Si no, al publicar se sella el momento actual.
