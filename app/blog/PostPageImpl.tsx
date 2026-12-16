@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ContactCard from '@/components/ContactCard';
+import CoverImage from '@/components/CoverImage';
 import { getPostBySlug, getPublishedPosts } from '@/lib/posts';
 import { Post, isGuide, isVisible } from '@/lib/types';
 import { renderArticle } from '@/lib/markdown';
@@ -133,8 +134,7 @@ export default async function PostPage({ params }: Props) {
             </p>
           </div>
           {(guide || cover.own) && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <CoverImage
               className="gx-cabecera-img"
               src={cover.src}
               alt={cover.own ? samePhoto?.[1] || cover.alt : cover.alt}
