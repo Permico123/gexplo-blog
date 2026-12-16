@@ -20,7 +20,10 @@ const nextConfig: NextConfig = {
   // Assets (_next/static) siempre servidos desde el subdominio en Vercel,
   // para que las páginas proxied bajo gexplo.com/blog carguen JS/CSS.
   assetPrefix:
-    process.env.NODE_ENV === 'production' ? 'https://blog.gexplo.com' : undefined,
+    // En una vista previa de Vercel los archivos viven en la propia vista previa.
+    process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview'
+      ? 'https://blog.gexplo.com'
+      : undefined,
   images: {
     remotePatterns: [
       {
