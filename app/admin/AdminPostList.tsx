@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Post, isScheduled } from '@/lib/types';
+import { Post, isScheduled, isGuide, isVisible } from '@/lib/types';
 
 export default function AdminPostList({ posts }: { posts: Post[] }) {
   const router = useRouter();
@@ -108,7 +108,7 @@ export default function AdminPostList({ posts }: { posts: Post[] }) {
                   borderRadius: '100px',
                 }}
               >
-                {String(post.weekNumber).padStart(2, '0')}
+                {isGuide(post) ? 'Guía' : String(post.weekNumber).padStart(2, '0')}
               </span>
             </div>
 
@@ -157,6 +157,7 @@ export default function AdminPostList({ posts }: { posts: Post[] }) {
               >
                 Editar
               </Link>
+              {isVisible(post) && (
               <Link
                 href={`/blog/${post.slug}`}
                 target="_blank"
@@ -172,6 +173,7 @@ export default function AdminPostList({ posts }: { posts: Post[] }) {
               >
                 Ver
               </Link>
+              )}
               <button
                 onClick={() => toggleStatus(post.id, post.status)}
                 style={{
