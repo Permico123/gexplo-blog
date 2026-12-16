@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getPostById, updatePost, deletePost } from '@/lib/posts';
 import { validateToken, AUTH_COOKIE } from '@/lib/auth';
+import { isVisible } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,9 @@ interface Params {
 export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const post = await getPostById(id);
-  if (!post) return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
+  if (!post || (!isVisible(post) && !(await checkAuth()))) {
+    return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
+  }
   return NextResponse.json(post);
 }
 
