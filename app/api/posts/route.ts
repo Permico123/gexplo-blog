@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { getAllPosts, createPost } from '@/lib/posts';
+import { getPublishedPosts, createPost } from '@/lib/posts';
 import { validateToken, AUTH_COOKIE } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const posts = await getAllPosts();
+  // Ruta publica: solo lo publicado, nunca borradores ni programados.
+  const posts = await getPublishedPosts();
   return NextResponse.json(posts);
 }
 

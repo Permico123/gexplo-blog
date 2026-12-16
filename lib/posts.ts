@@ -36,6 +36,7 @@ function rowToPost(row: Record<string, any>): Post {
 
 // ─── Public API ───────────────────────────────────────────────────────────────────────────────────
 
+/** Todo, incluidos borradores y programados. SOLO para el panel: no usar en paginas ni rutas publicas. */
 export async function getAllPosts(): Promise<Post[]> {
   try {
     const supabase = createAdminClient();
@@ -44,8 +45,7 @@ export async function getAllPosts(): Promise<Post[]> {
       .select('*')
       .order('created_at', { ascending: false });
     if (error) throw error;
-    // Excluye los programados a futuro: aparecen solos al llegar su fecha.
-    return (data ?? []).map(rowToPost).filter(p => isVisible(p));
+    return (data ?? []).map(rowToPost);
   } catch (err) {
     console.error('[posts] getAllPosts error:', err);
     return [];

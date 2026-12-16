@@ -5,6 +5,7 @@ import { validateToken } from '@/lib/auth';
 import { AUTH_COOKIE } from '@/lib/auth';
 import { getAllPosts } from '@/lib/posts';
 import AdminPostList from './AdminPostList';
+import { Post, isScheduled } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,8 +17,12 @@ export default async function AdminPage() {
     redirect('/admin/login');
   }
 
-  const posts = (await getAllPosts()).sort((a, b) => b.weekNumber - a.weekNumber);
-  const published = posts.filter(p => p.status === 'PUBLISHED').length;
+  // Primero lo que falta publicar (borradores y programados), despues lo ultimo publicado.
+  const order = (p: Post) => (p.status === 'DRAFT' ? 0 : isScheduled(p) ? 1 : 2);
+  const time = (p: Post) => new Date(p.publishedAt || p.createdAt).getTime();
+  const posts = (await getAllPosts()).sort((a, b) => order(a) - order(b) || time(b) - time(a));
+  const scheduled = posts.filter(p => isScheduled(p)).length;
+  const published = posts.filter(p => p.status === 'PUBLISHED').length - scheduled;
   const drafts = posts.filter(p => p.status === 'DRAFT').length;
 
   return (
@@ -77,9 +82,10 @@ export default async function AdminPage() {
         </div>
 
         {/* Metrics */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '2rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
           <MetricCard label="Total" value={posts.length} color="#1C3A2B" />
           <MetricCard label="Publicados" value={published} color="#2D6A4F" />
+          <MetricCard label="Programados" value={scheduled} color="#8B5A00" />
           <MetricCard label="Borradores" value={drafts} color="#8B7355" />
         </div>
 

@@ -9,20 +9,20 @@ export default function Header() {
   return (
     <header
       style={{
+        fontFamily: 'var(--f-cuerpo), system-ui, sans-serif',
         backgroundColor: '#fff',
-        borderBottom: '2px solid #1C3A2B',
+        borderBottom: '1px solid #d9dfdb',
         position: 'sticky',
         top: 0,
         zIndex: 50,
-        boxShadow: '0 2px 12px rgba(28,58,43,0.08)',
       }}
     >
       <div
         style={{
-          maxWidth: '1100px',
+          maxWidth: '1240px',
           margin: '0 auto',
-          padding: '0 2rem',
-          height: '72px',
+          padding: '0 clamp(1.25rem, 3vw, 2rem)',
+          height: '68px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -42,34 +42,10 @@ export default function Header() {
             style={{
               width: '1px',
               height: '28px',
-              backgroundColor: '#C5DDD0',
+              backgroundColor: '#c9d1cc',
             }}
           />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: '700',
-                color: '#2D6A4F',
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
-                lineHeight: 1,
-              }}
-            >
-              Laboratorio Editorial
-            </span>
-            <span
-              style={{
-                fontSize: '0.62rem',
-                color: '#8B7355',
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                lineHeight: 1,
-              }}
-            >
-              Bitácora del CEO
-            </span>
-          </div>
+          <span style={{ fontSize: '0.95rem', fontWeight: 500, color: '#10201a', lineHeight: 1.2 }}>Laboratorio Editorial</span>
         </Link>
 
         {/* Desktop nav */}
@@ -102,8 +78,8 @@ export default function Header() {
       {menuOpen && (
         <div
           style={{
-            backgroundColor: '#F2F0EB',
-            borderTop: '1px solid #D8D4CC',
+            backgroundColor: '#fff',
+            borderTop: '1px solid #d9dfdb',
             padding: '1rem 2rem',
             display: 'flex',
             flexDirection: 'column',
@@ -139,9 +115,8 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
       style={{
         color: '#2C3E35',
         textDecoration: 'none',
-        fontSize: '0.88rem',
-        fontWeight: '600',
-        letterSpacing: '0.01em',
+        fontSize: '0.98rem',
+        fontWeight: '500',
       }}
       onMouseEnter={e => ((e.target as HTMLElement).style.color = '#2D6A4F')}
       onMouseLeave={e => ((e.target as HTMLElement).style.color = '#2C3E35')}

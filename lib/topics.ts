@@ -49,3 +49,22 @@ export function priceSpan(rows: PriceRow[]): string {
   const f = (n: number) => n.toLocaleString('es-AR');
   return `USD ${f(lo)} a ${f(top.hi!)}${top.open ? ' o más' : ''}`;
 }
+
+/** Minimo y maximo de una guia de precios, para compararla con las demas. */
+export function priceRange(rows: PriceRow[]): { lo: number; hi: number; open: boolean } | null {
+  const priced = rows.filter(r => r.lo !== undefined && r.hi !== undefined);
+  if (!priced.length) return null;
+  const top = priced.reduce((a, b) => (b.hi! > a.hi! ? b : a));
+  return { lo: Math.min(...priced.map(r => r.lo!)), hi: top.hi!, open: !!top.open };
+}
+
+/** "¿Cuánto cuesta un análisis de agua de pozo?" -> "Análisis de agua de pozo" */
+export function priceName(title: string): string {
+  const t = title
+    .replace(/^¿?\s*cu[aá]nto\s+(cuesta|sale|vale)\s+/i, '')
+    .replace(/\?.*$/, '')
+    .replace(/^(un|una|el|la)\s+/i, '')
+    .replace(/\s+en\s+20\d\d$/, '')
+    .replace(/\s+en argentina$/i, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
