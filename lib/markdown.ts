@@ -292,6 +292,20 @@ export function renderArticle(content: string, title = '', guide = false): Artic
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
 
+    // Cierre: desde "GEXPLO ..." (en negrita o como subtitulo ###) hasta el proximo separador.
+    const opensClosing =
+      (b.t === 'p' && /^\*\*GEXPLO\b/.test(b.text)) || (b.t === 'h' && b.level > 2 && /^GEXPLO\b/.test(b.text));
+    if (opensClosing && blocks.slice(i + 1).every(n => n.t !== 'h')) {
+      if (html[html.length - 1] === '<hr>') html.pop();
+      let j = i;
+      for (; j < blocks.length && blocks[j].t !== 'hr'; j++) {
+        const c = blocks[j];
+        closing.push(c.t === 'h' ? `<p><strong>${inline(c.text)}</strong></p>` : blockHtml(c));
+      }
+      i = j - 1;
+      continue;
+    }
+
     if (b.t === 'h') {
       // Titulo repetido al principio del texto.
       if (i === 0 && plain(b.text) === title.trim()) continue;
@@ -338,15 +352,6 @@ export function renderArticle(content: string, title = '', guide = false): Artic
         );
         continue;
       }
-    }
-
-    // Cierre: desde el parrafo que empieza con **GEXPLO hasta el proximo separador.
-    if (b.t === 'p' && /^\*\*GEXPLO\b/.test(b.text) && blocks.slice(i + 1).every(n => n.t !== 'h')) {
-      if (html[html.length - 1] === '<hr>') html.pop();
-      let j = i;
-      for (; j < blocks.length && blocks[j].t !== 'hr'; j++) closing.push(blockHtml(blocks[j]));
-      i = j - 1;
-      continue;
     }
 
     if (b.t === 'ul') {
