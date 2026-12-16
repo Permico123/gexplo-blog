@@ -207,7 +207,7 @@ body {
   .gx-cabecera-grilla > div:first-child { align-self: center; padding-block: 3rem; }
   /* La imagen llega hasta el borde derecho de la ventana. */
   .gx-cabecera-img { position: relative; height: auto; margin: 0; }
-  .gx-cabecera-img > img, .gx-cabecera-img > svg { position: absolute; inset: 0 auto 0 0; width: calc(100% + 2rem + max(0px, (100vw - 1100px) / 2)); }
+  .gx-cabecera-img > img, .gx-cabecera-img > svg { position: absolute; max-width: none; inset: 0 auto 0 0; width: calc(100% + 2rem + max(0px, (100vw - 1100px) / 2)); }
 }
 
 /* ─── Cuerpo ─── */
