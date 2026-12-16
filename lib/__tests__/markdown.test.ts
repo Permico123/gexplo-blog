@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderMarkdown, isSafeHref } from '../markdown';
+import { renderArticle, renderMarkdown, isSafeHref } from '../markdown';
 
 const JS = 'java' + 'script:';
 const DATA = 'da' + 'ta:';
@@ -123,4 +123,52 @@ test('no altera textos sin markdown de enlace', () => {
 test('no deja cierre de parrafo huerfano despues de un heading', () => {
   const out = renderMarkdown('## Titulo\n\nParrafo.');
   assert.doesNotMatch(out, /<h2>Titulo<\/h2>\s*<\/p>/);
+});
+
+// ─── Notas completas ───────────────────────────────────────────────
+
+test('listas con asterisco y numeradas', () => {
+  assert.equal(renderMarkdown('* uno\n* **dos** y mas'), '<ul><li>uno</li>\n<li><strong>dos</strong> y mas</li></ul>');
+  assert.equal(renderMarkdown('1. uno\n2. dos'), '<ol><li>uno</li>\n<li>dos</li></ol>');
+  assert.equal(renderMarkdown('3. tres'), '<ol start="3"><li>tres</li></ol>');
+});
+
+test('tablas', () => {
+  const out = renderMarkdown('| A | B |\n|---|---|\n| 1 | **2** |');
+  assert.match(out, /<thead><tr><th scope="col">A<\/th><th scope="col">B<\/th><\/tr><\/thead>/);
+  assert.match(out, /<td>1<\/td><td><strong>2<\/strong><\/td>/);
+});
+
+test('reconoce precios en lista, en renglones y en tabla', () => {
+  const rows = [
+    '- **Basico**: USD 80–150\n- **Completo**: USD 1.200–3.500+',
+    'Basico: USD 80–150\nCompleto: USD 1.200–3.500+',
+    '**Basico:** USD 80–150\n**Completo:** USD 1.200–3.500+',
+    '| Tipo | Rango orientativo |\n|---|---|\n| Basico | USD 80–150 |\n| Completo | USD 1.200–3.500+ |',
+  ];
+  for (const md of rows) {
+    const { prices } = renderArticle(md);
+    assert.deepEqual(prices.map(p => [p.label, p.lo, p.hi, p.open]), [['Basico', 80, 150, false], ['Completo', 1200, 3500, true]], md);
+  }
+});
+
+test('no inventa precios donde no hay', () => {
+  assert.equal(renderArticle('- **Nivel**: medir antes\n- **Caudal**: registrar').prices.length, 0);
+  assert.equal(renderArticle('Cuesta entre USD 80 y 150 segun el caso.').prices.length, 0);
+});
+
+test('preguntas frecuentes, indice y cierre', () => {
+  const a = renderArticle(
+    '## Que es\n\nTexto.\n\n## Preguntas frecuentes\n\n**¿Uno?**\nSi.\n\n**¿Dos?**\nNo.\n\n## Valores\n\nFin.\n\n---\n\n**GEXPLO · Agua**\n\nEscribinos.\n\n---\n\n*Aviso legal del texto.*',
+    '', true,
+  );
+  assert.deepEqual(a.toc.map(t => t.id), ['que-es', 'preguntas-frecuentes', 'valores']);
+  assert.deepEqual(a.faqs, [{ q: '¿Uno?', a: 'Si.' }, { q: '¿Dos?', a: 'No.' }]);
+  assert.match(a.closing, /Escribinos/);
+  assert.doesNotMatch(a.html, /Escribinos/);
+  assert.match(a.html, /<p class="gx-nota">Aviso legal del texto\.<\/p>$/);
+});
+
+test('la bitacora conserva negritas y preguntas tal como se escribieron', () => {
+  assert.equal(renderArticle('**Pedro Cardoso**\n\n¿Que aprendimos esta semana?').html, '<p><strong>Pedro Cardoso</strong></p>\n<p>¿Que aprendimos esta semana?</p>');
 });
