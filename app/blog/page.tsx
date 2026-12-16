@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Link from 'next/link';
-import ArchiveList from '@/components/ArchiveList';
+import GuideCard from '@/components/GuideCard';
+import GuideExplorer from '@/components/GuideExplorer';
 import { getPublishedPosts } from '@/lib/posts';
-import { isGuide } from '@/lib/types';
+import { Post, isGuide } from '@/lib/types';
+import { TOPICS, isPriceGuide, topicLabel, topicOf } from '@/lib/topics';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,30 +18,31 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://gexplo.com/blog' },
 };
 
-const TOPE = 6;
+const BITACORAS = 6;
 
-const enlaceVerTodas: React.CSSProperties = {
-  display: 'inline-block',
-  marginTop: '1rem',
-  fontSize: '0.85rem',
-  fontWeight: 600,
-  color: '#2D6A4F',
-  textDecoration: 'none',
-  borderBottom: '1px solid #C5DDD0',
-  paddingBottom: '2px',
-};
+const sinAcentos = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+const fechaLarga = (iso?: string) =>
+  iso ? new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
 interface Props {
-  searchParams: Promise<{ ver?: string }>;
+  searchParams: Promise<{ ver?: string; tema?: string }>;
 }
 
 export default async function BlogPage({ searchParams }: Props) {
-  const { ver } = await searchParams;
+  const { ver, tema } = await searchParams;
   const verTodo = ver === 'todo';
   const posts = await getPublishedPosts();
   const guias = posts.filter(isGuide);
   const bitacoras = posts.filter(p => !isGuide(p));
-  const hayDosSecciones = guias.length > 0 && bitacoras.length > 0;
+  const [ultima, ...anteriores] = bitacoras;
+
+  const cantidad = (f: (p: Post) => boolean) => guias.filter(f).length;
+  const filtros = [
+    { id: 'todas', label: 'Todas', count: guias.length },
+    { id: 'precios', label: 'Cuánto cuesta', count: cantidad(isPriceGuide) },
+    ...TOPICS.map(t => ({ id: t.id as string, label: t.label, count: cantidad(p => topicOf(p) === t.id) })),
+  ].filter(f => f.count > 0);
 
   const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://gexplo.com';
   const blogSchema = {
@@ -78,86 +81,76 @@ export default async function BlogPage({ searchParams }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogSchema) }}
       />
-      <main style={{ flex: 1 }}>
-
-        {/* Page header */}
-        <section
-          style={{
-            backgroundColor: '#F2F0EB',
-            borderBottom: '1px solid #D8D4CC',
-            padding: '3rem 2rem 2.5rem',
-          }}
-        >
-          <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-            <span
-              style={{
-                fontSize: '0.7rem',
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
-                color: '#40916C',
-                fontWeight: '700',
-                display: 'block',
-                marginBottom: '0.75rem',
-              }}
-            >
-              Laboratorio Editorial · GEXPLO
-            </span>
-            <h1
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontSize: 'clamp(1.75rem, 4vw, 2.75rem)',
-                color: '#1C3A2B',
-                marginBottom: '0.75rem',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              Archivo de transformación
-            </h1>
-            <p style={{ fontSize: '1rem', color: '#4A6358', maxWidth: '580px', lineHeight: '1.7' }}>
-              Cada semana deja evidencia de decisiones reales, aprendizajes técnicos y evolución concreta. Este archivo documenta el proceso de transformación de GEXPLO sin filtros retroactivos.
-            </p>
+      <main className="gx">
+        <section className="gx-portada">
+          <div className="gx-ancho gx-portada-grilla">
+            <div>
+              <h1>Guías para decidir sobre agua, suelo, arena y ambiente</h1>
+              <p>
+                Qué exige la normativa, cómo se hace y cuánto cuesta, explicado por el equipo que hace el trabajo.
+              </p>
+            </div>
+            {ultima && (
+              <Link href={`/blog/${ultima.slug}`} className="gx-ultima">
+                {ultima.coverImage && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={ultima.coverImage} alt="" />
+                )}
+                <span>
+                  <span className="gx-ultima-meta">Última bitácora · Semana {ultima.weekNumber}</span>
+                  <strong>{ultima.title}</strong>
+                </span>
+              </Link>
+            )}
           </div>
         </section>
 
-        {/* Archivo en dos columnas: lo ultimo de cada tipo queda arriba */}
-        <section style={{ maxWidth: '1100px', margin: '0 auto', padding: '3rem 2rem' }}>
-          {hayDosSecciones ? (
-            <div className="gx-columnas">
-              <div>
-                <h2 style={{ fontFamily: 'Georgia, serif', fontSize: '1.4rem', color: '#1C3A2B', marginBottom: '0.35rem' }}>
-                  Guías y recursos
-                </h2>
-                <p style={{ fontSize: '0.88rem', color: '#4A6358', marginBottom: '1rem' }}>
-                  Material técnico de referencia: qué exige la normativa, cómo se hace y qué mirar antes de decidir.
-                </p>
-                <ArchiveList posts={verTodo ? guias : guias.slice(0, TOPE)} />
-                {!verTodo && guias.length > TOPE && (
-                  <Link href="/blog?ver=todo" style={enlaceVerTodas}>
-                    Ver las {guias.length} guías →
-                  </Link>
-                )}
-              </div>
+        {guias.length > 0 && (
+          <section id="guias" className="gx-ancho gx-seccion" aria-label="Guías y recursos">
+            <GuideExplorer
+              filters={filtros}
+              initial={filtros.some(f => f.id === tema) ? tema! : 'todas'}
+              initialAll={verTodo}
+              items={guias.map(p => ({
+                slug: p.slug,
+                topic: topicOf(p),
+                price: isPriceGuide(p),
+                search: sinAcentos([p.title, p.subtitle, p.keyIdea, p.tags.join(' '), topicLabel(topicOf(p))].join(' ')),
+                card: <GuideCard post={p} />,
+              }))}
+            />
+          </section>
+        )}
 
-              <div>
-                <h2 style={{ fontFamily: 'Georgia, serif', fontSize: '1.4rem', color: '#1C3A2B', marginBottom: '0.35rem' }}>
-                  Bitácora semanal
-                </h2>
-                <p style={{ fontSize: '0.88rem', color: '#4A6358', marginBottom: '1rem' }}>
-                  El proceso real de la consultora, semana a semana y en primera persona.
-                </p>
-                <ArchiveList posts={verTodo ? bitacoras : bitacoras.slice(0, TOPE)} />
-                {!verTodo && bitacoras.length > TOPE && (
-                  <Link href="/blog?ver=todo" style={enlaceVerTodas}>
-                    Ver las {bitacoras.length} ediciones →
-                  </Link>
-                )}
-              </div>
+        {ultima && (
+          <section id="bitacora" className="gx-bitacora">
+            <div className="gx-ancho gx-seccion">
+              <h2>Bitácora semanal</h2>
+              <p className="gx-bajada">El proceso real de la consultora, semana a semana y en primera persona.</p>
+              <ol className="gx-semanas">
+                {[ultima, ...anteriores].map((p, i) => (
+                  <li key={p.id} hidden={!verTodo && i >= BITACORAS}>
+                    <Link href={`/blog/${p.slug}`}>
+                      <span className="gx-semana-n">
+                        <span>Semana</span> {p.weekNumber}
+                      </span>
+                      <span>
+                        <strong>{p.title}</strong>
+                        <span className="gx-semana-idea">{p.keyIdea}</span>
+                      </span>
+                      <time dateTime={p.publishedAt}>{fechaLarga(p.publishedAt)}</time>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+              {!verTodo && bitacoras.length > BITACORAS && (
+                <Link href="/blog?ver=todo#bitacora" className="gx-boton gx-boton-claro gx-ver-mas">
+                  Ver las {bitacoras.length} ediciones
+                </Link>
+              )}
             </div>
-          ) : (
-            <ArchiveList posts={posts} />
-          )}
-        </section>
-
+          </section>
+        )}
       </main>
       <Footer />
     </>
