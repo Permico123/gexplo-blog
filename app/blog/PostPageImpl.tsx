@@ -85,7 +85,10 @@ export default async function PostPage({ params }: Props) {
   if (!post || !isVisible(post)) notFound();
 
   const guide = isGuide(post);
-  const article = renderArticle(post.content, post.title, guide);
+  // Si el texto empieza con la misma foto de portada, se muestra una sola vez (arriba).
+  const opening = /^\s*!\[([^\]]*)\]\(([^)\s]+)[^)]*\)[ \t]*(?:\r?\n|$)/.exec(post.content);
+  const samePhoto = opening && post.coverImage && opening[2].split('?')[0] === post.coverImage.split('?')[0] ? opening : null;
+  const article = renderArticle(samePhoto ? post.content.slice(samePhoto[0].length) : post.content, post.title, guide);
   const topic = topicOf(post);
   const more = guide && !article.hasMore ? await related(post) : [];
   const showToc = guide && article.toc.length >= 4;
@@ -133,7 +136,7 @@ export default async function PostPage({ params }: Props) {
             <div className="gx-cabecera-img">
               {post.coverImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={post.coverImage} alt={post.title} />
+                <img src={post.coverImage} alt={samePhoto?.[1] || post.title} />
               ) : (
                 <TopicArt topic={topic} seed={post.slug} />
               )}
