@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Link from 'next/link';
-import GuideCard from '@/components/GuideCard';
 import GuideExplorer from '@/components/GuideExplorer';
 import { getPublishedPosts } from '@/lib/posts';
-import { Post, isGuide } from '@/lib/types';
-import { TOPICS, isPriceGuide, topicLabel, topicOf } from '@/lib/topics';
+import { isGuide } from '@/lib/types';
+import { TOPICS, isPriceGuide, priceName, priceRange, priceSpan, topicLabel, topicOf } from '@/lib/topics';
+import { renderArticle } from '@/lib/markdown';
+import { PHOTOS, TOPIC_PHOTO, coverOf } from '@/lib/photos';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://gexplo.com/blog' },
 };
 
-const BITACORAS = 6;
+const BITACORAS = 5;
 
 const sinAcentos = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -37,12 +38,27 @@ export default async function BlogPage({ searchParams }: Props) {
   const bitacoras = posts.filter(p => !isGuide(p));
   const [ultima, ...anteriores] = bitacoras;
 
-  const cantidad = (f: (p: Post) => boolean) => guias.filter(f).length;
-  const filtros = [
-    { id: 'todas', label: 'Todas', count: guias.length },
-    { id: 'precios', label: 'Cuánto cuesta', count: cantidad(isPriceGuide) },
-    ...TOPICS.map(t => ({ id: t.id as string, label: t.label, count: cantidad(p => topicOf(p) === t.id) })),
-  ].filter(f => f.count > 0);
+  const lista = guias.map(p => ({ post: p, nota: renderArticle(p.content, p.title, true) }));
+  const items = lista.map(({ post: p, nota }) => ({
+    slug: p.slug,
+    title: p.title,
+    minutes: nota.minutes,
+    topic: topicOf(p) as string,
+    price: isPriceGuide(p) ? priceSpan(nota.prices) : '',
+    search: sinAcentos([p.title, p.subtitle, p.keyIdea, p.tags.join(' '), topicLabel(topicOf(p))].join(' ')),
+  }));
+  const precios = lista
+    .filter(({ post }) => isPriceGuide(post))
+    .flatMap(({ post, nota }) => {
+      const r = priceRange(nota.prices);
+      return r ? [{ slug: post.slug, name: priceName(post.title), value: priceSpan(nota.prices), ...r }] : [];
+    })
+    .sort((a, b) => a.lo - b.lo || a.hi - b.hi);
+  const temas = TOPICS.filter(t => items.some(it => it.topic === t.id)).map(t => {
+    const f = TOPIC_PHOTO[t.id];
+    return { id: t.id as string, label: t.label, photo: { src: f.img.src, width: f.img.width, height: f.img.height, alt: f.alt, focus: f.focus } };
+  });
+  const inicial = tema === 'precios' || temas.some(t => t.id === tema) ? tema! : 'todas';
 
   const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://gexplo.com';
   const blogSchema = {
@@ -84,67 +100,57 @@ export default async function BlogPage({ searchParams }: Props) {
       <main className="gx">
         <section className="gx-portada">
           <div className="gx-ancho gx-portada-grilla">
-            <div>
-              <h1>Guías para decidir sobre agua, suelo, arena y ambiente</h1>
-              <p>
-                Qué exige la normativa, cómo se hace y cuánto cuesta, explicado por el equipo que hace el trabajo.
-              </p>
-            </div>
-            {ultima && (
-              <Link href={`/blog/${ultima.slug}`} className="gx-ultima">
-                {ultima.coverImage && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={ultima.coverImage} alt="" />
-                )}
-                <span>
-                  <span className="gx-ultima-meta">Última bitácora · Semana {ultima.weekNumber}</span>
-                  <strong>{ultima.title}</strong>
-                </span>
-              </Link>
-            )}
+            <h1>Guías para decidir sobre agua, suelo, arena y ambiente</h1>
+            <p>
+              Qué exige la normativa, cómo se hace y cuánto cuesta, explicado por el equipo que hace el trabajo.
+            </p>
           </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={PHOTOS.campo.img.src}
+            alt={PHOTOS.campo.alt}
+            width={PHOTOS.campo.img.width}
+            height={PHOTOS.campo.img.height}
+            fetchPriority="high"
+            style={{ objectPosition: PHOTOS.campo.focus }}
+          />
         </section>
 
         {guias.length > 0 && (
-          <section id="guias" className="gx-ancho gx-seccion" aria-label="Guías y recursos">
-            <GuideExplorer
-              filters={filtros}
-              initial={filtros.some(f => f.id === tema) ? tema! : 'todas'}
-              initialAll={verTodo}
-              items={guias.map(p => ({
-                slug: p.slug,
-                topic: topicOf(p),
-                price: isPriceGuide(p),
-                search: sinAcentos([p.title, p.subtitle, p.keyIdea, p.tags.join(' '), topicLabel(topicOf(p))].join(' ')),
-                card: <GuideCard post={p} />,
-              }))}
-            />
+          <section id="guias" className="gx-ancho gx-guias" aria-label="Guías y recursos">
+            <GuideExplorer items={items} prices={precios} groups={temas} initial={inicial} initialAll={verTodo} />
           </section>
         )}
 
         {ultima && (
           <section id="bitacora" className="gx-bitacora">
-            <div className="gx-ancho gx-seccion">
+            <div className="gx-ancho">
               <h2>Bitácora semanal</h2>
               <p className="gx-bajada">El proceso real de la consultora, semana a semana y en primera persona.</p>
-              <ol className="gx-semanas">
-                {[ultima, ...anteriores].map((p, i) => (
+              <Link href={`/blog/${ultima.slug}`} className="gx-ultima">
+                {coverOf(ultima).own && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={coverOf(ultima).src} alt="" loading="lazy" />
+                )}
+                <span>
+                  <span className="gx-dato">Semana {ultima.weekNumber}, {fechaLarga(ultima.publishedAt)}</span>
+                  <strong>{ultima.title}</strong>
+                  <span>{ultima.keyIdea}</span>
+                </span>
+              </Link>
+              <ol className="gx-filas gx-semanas">
+                {anteriores.map((p, i) => (
                   <li key={p.id} hidden={!verTodo && i >= BITACORAS}>
-                    <Link href={`/blog/${p.slug}`}>
-                      <span className="gx-semana-n">
-                        <span>Semana</span> {p.weekNumber}
-                      </span>
-                      <span>
-                        <strong>{p.title}</strong>
-                        <span className="gx-semana-idea">{p.keyIdea}</span>
-                      </span>
-                      <time dateTime={p.publishedAt}>{fechaLarga(p.publishedAt)}</time>
+                    <Link href={`/blog/${p.slug}`} className="gx-fila">
+                      <span className="gx-semana-n">Semana {p.weekNumber}</span>
+                      <span className="gx-fila-titulo">{p.title}</span>
+                      <time className="gx-fila-dato" dateTime={p.publishedAt}>{fechaLarga(p.publishedAt)}</time>
                     </Link>
                   </li>
                 ))}
               </ol>
-              {!verTodo && bitacoras.length > BITACORAS && (
-                <Link href="/blog?ver=todo#bitacora" className="gx-boton gx-boton-claro gx-ver-mas">
+              {!verTodo && anteriores.length > BITACORAS && (
+                <Link href="/blog?ver=todo#bitacora" className="gx-mas-guias">
                   Ver las {bitacoras.length} ediciones
                 </Link>
               )}

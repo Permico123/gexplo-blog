@@ -4,12 +4,11 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ContactCard from '@/components/ContactCard';
-import GuideCard from '@/components/GuideCard';
-import TopicArt from '@/components/TopicArt';
 import { getPostBySlug, getPublishedPosts } from '@/lib/posts';
 import { Post, isGuide, isVisible } from '@/lib/types';
 import { renderArticle } from '@/lib/markdown';
-import { topicLabel, topicOf } from '@/lib/topics';
+import { isPriceGuide, priceSpan, topicLabel, topicOf } from '@/lib/topics';
+import { coverOf } from '@/lib/photos';
 
 // Render dinámico: cada request consulta Supabase en tiempo real.
 // Evita el 404 cuando un post se publica después del último build.
@@ -74,7 +73,7 @@ async function related(post: Post): Promise<Post[]> {
   return (await getPublishedPosts())
     .filter(p => p.id !== post.id && isGuide(p) && topicOf(p) === topic)
     .sort((a, b) => shared(b) - shared(a))
-    .slice(0, 3);
+    .slice(0, 4);
 }
 
 export default async function PostPage({ params }: Props) {
@@ -90,6 +89,7 @@ export default async function PostPage({ params }: Props) {
   const samePhoto = opening && post.coverImage && opening[2].split('?')[0] === post.coverImage.split('?')[0] ? opening : null;
   const article = renderArticle(samePhoto ? post.content.slice(samePhoto[0].length) : post.content, post.title, guide);
   const topic = topicOf(post);
+  const cover = coverOf(post);
   const more = guide && !article.hasMore ? await related(post) : [];
   const showToc = guide && article.toc.length >= 4;
   const tocList = (
@@ -118,30 +118,32 @@ export default async function PostPage({ params }: Props) {
       <Header />
       <main className="gx">
 
-        <header className="gx-cabecera">
-          <div className="gx-ancho gx-cabecera-grilla">
-            <div>
-              <nav aria-label="Ruta" className="gx-ruta">
-                <Link href="/blog">{guide ? 'Guías' : 'Bitácora'}</Link>
-                <span aria-hidden="true">/</span>
-                {guide ? <Link href={`/blog?tema=${topic}`}>{kind}</Link> : <span>{kind}</span>}
-              </nav>
-              <h1>{post.title}</h1>
-              {post.subtitle && <p className="gx-cabecera-bajada">{post.subtitle}</p>}
-              <p className="gx-cabecera-meta">
-                {date && <time dateTime={post.publishedAt}>{date}</time>}
-                <span>{article.minutes} min de lectura</span>
-              </p>
-            </div>
-            <div className="gx-cabecera-img">
-              {post.coverImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={post.coverImage} alt={samePhoto?.[1] || post.title} />
-              ) : (
-                <TopicArt topic={topic} seed={post.slug} />
-              )}
-            </div>
+        <header className="gx-ancho gx-cabecera">
+          <nav aria-label="Ruta" className="gx-ruta">
+            <Link href="/blog">{guide ? 'Guías' : 'Bitácora'}</Link>
+            <span aria-hidden="true">/</span>
+            {guide ? <Link href={`/blog?tema=${topic}`}>{kind}</Link> : <span>{kind}</span>}
+          </nav>
+          <h1>{post.title}</h1>
+          <div className="gx-cabecera-pie">
+            {post.subtitle && <p className="gx-cabecera-bajada">{post.subtitle}</p>}
+            <p className="gx-dato">
+              {date && <time dateTime={post.publishedAt}>{date}</time>}
+              <span>{article.minutes} min de lectura</span>
+            </p>
           </div>
+          {(guide || cover.own) && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              className="gx-cabecera-img"
+              src={cover.src}
+              alt={cover.own ? samePhoto?.[1] || cover.alt : cover.alt}
+              width={cover.width}
+              height={cover.height}
+              fetchPriority="high"
+              style={{ objectPosition: cover.focus }}
+            />
+          )}
         </header>
 
         <div className={`gx-ancho gx-cuerpo${showToc ? ' gx-con-indice' : ''}`}>
@@ -172,14 +174,20 @@ export default async function PostPage({ params }: Props) {
 
         {more.length > 0 && (
           <section className="gx-relacionadas">
-            <div className="gx-ancho gx-seccion">
+            <div className="gx-ancho">
               <h2>Seguí con estas guías</h2>
-              <ul className="gx-grilla">
-                {more.map(p => (
-                  <li key={p.id}>
-                    <GuideCard post={p} />
-                  </li>
-                ))}
+              <ul className="gx-filas">
+                {more.map(p => {
+                  const a = renderArticle(p.content, p.title, true);
+                  return (
+                    <li key={p.id}>
+                      <Link href={`/blog/${p.slug}`} className="gx-fila">
+                        <span className="gx-fila-titulo">{p.title}</span>
+                        <span className="gx-fila-dato">{(isPriceGuide(p) && priceSpan(a.prices)) || `${a.minutes} min`}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </section>
