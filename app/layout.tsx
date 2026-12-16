@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { cuerpo, titulos } from "@/lib/fonts";
 import "./globals.css";
 
 // Mismo Google Tag que el resto de gexplo.com, para que el blog y el sitio
@@ -63,7 +64,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" style={{ height: '100%' }}>
+    <html lang="es" className={`${titulos.variable} ${cuerpo.variable}`} style={{ height: '100%' }}>
       <body style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
         {children}
         <Script
